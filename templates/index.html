@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NavaCart AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <img src="{{ url_for('static', filename='logo.png') }}" alt="NavaCart AI Logo" class="logo-img">
+                NavaCart AI
+            </div>
+            <div class="status-indicator">
+                <span class="dot"></span> Ready
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main>
+            <div class="center-content">
+                <h1 id="main-status">What would you like to buy?</h1>
+                <p id="transcript-display" class="transcript">Hold the button and speak your request...</p>
+                
+                <button id="mic-btn" class="mic-btn">
+                    <i class="fa-solid fa-microphone"></i>
+                </button>
+            </div>
+
+            <!-- Terminal / Log Window -->
+            <div class="terminal-container">
+                <div class="terminal-header">
+                    <span class="dot red"></span>
+                    <span class="dot yellow"></span>
+                    <span class="dot green"></span>
+                    <span class="title">Agent Activity Log</span>
+                </div>
+                <div id="log-window" class="log-window">
+                    <div class="log-entry log">System initialized. Awaiting command...</div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const micBtn = document.getElementById('mic-btn');
+        const transcriptDisplay = document.getElementById('transcript-display');
+        const mainStatus = document.getElementById('main-status');
+        const logWindow = document.getElementById('log-window');
+        const statusDot = document.querySelector('.status-indicator .dot');
+        const statusText = document.querySelector('.status-indicator');
+
+        let recognition;
+        if ('webkitSpeechRecognition' in window) {
+            recognition = new webkitSpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = true;
+
+            recognition.onstart = function() {
+                micBtn.classList.add('recording');
+                mainStatus.innerText = "Listening...";
+                transcriptDisplay.innerText = "...";
+            };
+
+            recognition.onresult = function(event) {
+                let interimTranscript = '';
+                let finalTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+                transcriptDisplay.innerText = finalTranscript || interimTranscript;
+                
+                if (finalTranscript) {
+                    sendCommand(finalTranscript);
+                }
+            };
+
+            recognition.onerror = function(event) {
+                console.error("Speech recognition error", event.error);
+                micBtn.classList.remove('recording');
+                mainStatus.innerText = "Error listening. Try again.";
+            };
+
+            recognition.onend = function() {
+                micBtn.classList.remove('recording');
+            };
+
+        } else {
+            mainStatus.innerText = "Speech API not supported in this browser.";
+            micBtn.style.display = 'none';
+        }
+
+        micBtn.addEventListener('mousedown', () => {
+            if (recognition) recognition.start();
+        });
+        
+        micBtn.addEventListener('mouseup', () => {
+            if (recognition) recognition.stop();
+        });
+
+        // For touch devices
+        micBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (recognition) recognition.start();
+        });
+        
+        micBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            if (recognition) recognition.stop();
+        });
+
+        function sendCommand(command) {
+            mainStatus.innerText = "Processing...";
+            appendLog(`User said: "${command}"`, 'log');
+            
+            fetch('/api/shop', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command: command })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'started') {
+                    statusDot.style.background = '#f59e0b';
+                    statusText.innerHTML = '<span class="dot" style="background:#f59e0b"></span> Working...';
+                }
+            })
+            .catch(error => {
+                appendLog('Error sending command to server.', 'error');
+            });
+        }
+
+        function appendLog(message, type) {
+            const el = document.createElement('div');
+            el.className = `log-entry ${type}`;
+            const time = new Date().toLocaleTimeString();
+            el.innerHTML = `<span class="time">[${time}]</span> ${message}`;
+            logWindow.appendChild(el);
+            logWindow.scrollTop = logWindow.scrollHeight;
+            
+            if (type === 'success') {
+                mainStatus.innerText = message;
+                statusDot.style.background = '#10b981';
+                statusText.innerHTML = '<span class="dot" style="background:#10b981"></span> Complete';
+                micBtn.classList.add('success');
+                setTimeout(() => micBtn.classList.remove('success'), 3000);
+            } else if (type === 'error') {
+                mainStatus.innerText = "Error occurred.";
+                statusDot.style.background = '#ef4444';
+                statusText.innerHTML = '<span class="dot" style="background:#ef4444"></span> Error';
+            }
+        }
+
+        // Server-Sent Events setup
+        const evtSource = new EventSource('/api/stream');
+        evtSource.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            appendLog(data.data, data.type);
+        };
+    </script>
+</body>
+</html>
