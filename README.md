@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # NavaCart AI
 
 NavaCart AI is a voice-first, hands-free shopping agent that allows you to speak a shopping request and have it carried through to a real purchase—protected by Prava's tokenized, passkey-verified credential flow. 
@@ -38,3 +39,7 @@ Built for the **Agentic Commerce Hackathon (Devfolio × Prava) — Aug 1–2, 20
 > The target merchant for this demo is the Magento Luma QA site (`https://magento.softwaretestingboard.com/`). This site is an open QA environment and does not have a live card processor gateway to consume our token. 
 > 
 > Therefore, we demonstrate the **real** Prava session creation, the **real** passkey approval, and the **real** network token retrieval perfectly via the Prava Sandbox SDK. Since the merchant has no card fields, our agent constructs a dummy card-entry UI injection to visually simulate entering the real Prava token and dynamic CVV before submitting the order. The purchase loop works entirely as it would in production on a supported gateway.
+=======
+# NavaCart-AI
+Voice-first shopping agent with real-time browser automation and Prava-powered, human-confirmed one-time payment tokens.
+>>>>>>> 323fb7d58515ec84c6840d4eb0b76085ee428f7a
